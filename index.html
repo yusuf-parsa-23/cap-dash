@@ -45,9 +45,9 @@
         <div class="panel-body"><p class="eyebrow" id="state-stage"></p><h2 id="state-title"></h2><p id="state-info"></p><div id="tally"></div><p id="new-best" hidden>★ New High Score!</p><button type="button" class="primary" id="action"></button><button type="button" class="secondary" id="menu">Back to title</button></div>
       </section>
     </div>
-    <div id="touch" aria-label="Touch controls" hidden>
-      <div><button type="button" data-key="ArrowLeft" aria-label="Move left">◀</button><button type="button" data-key="ArrowRight" aria-label="Move right">▶</button></div>
-      <div><button type="button" data-key="ArrowDown" aria-label="Crouch or dive">▼</button><button type="button" data-key="KeyX" aria-label="Sprint or fire">X</button><button type="button" data-key="Space" aria-label="Jump">▲</button></div>
+    <div id="touch" role="group" aria-label="Touch controls" hidden>
+      <div class="pad-move"><button type="button" data-key="ArrowLeft" aria-label="Move left">◀</button><button type="button" data-key="ArrowRight" aria-label="Move right">▶</button></div>
+      <div class="pad-actions"><button type="button" data-key="ArrowDown" aria-label="Crouch or dive">Dive</button><button type="button" data-key="KeyX" aria-label="Hold to sprint or tap to fire">Run / Fire</button><button type="button" data-key="Space" aria-label="Jump">Jump</button></div>
     </div>
     <footer>
       <strong>CONTROLS</strong>

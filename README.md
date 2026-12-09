@@ -18,7 +18,9 @@ Choose **Auto-Run** to let the squirrel run forward while you time jumps and div
 | Pause or resume | P or Esc |
 | Mute or enable sound | M |
 
-Touch devices have on-screen controls. To play offline, download the [repository ZIP](https://github.com/yusuf-parsa-23/cap-dash/archive/refs/heads/main.zip), extract it, and open `index.html` with `style.css` and `game.js` in the same folder. No installation, build step, or local server is required.
+On a phone or tablet, open the same play link in portrait or landscape. Touch controls appear below the playfield. Tap **Jump** for a hop or hold it for height. In Classic, hold a direction with one thumb and jump with the other. **Dive** drops you in midair or crouches on the ground in Classic. Hold **Run / Fire** to sprint, or tap it to shoot when you have flower power. Switching away from the game pauses the run.
+
+To play offline, download the [repository ZIP](https://github.com/yusuf-parsa-23/cap-dash/archive/refs/heads/main.zip), extract it, and open `index.html` with `style.css` and `game.js` in the same folder. No installation, build step, or local server is required.
 
 ## The three stages
 

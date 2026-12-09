@@ -586,7 +586,12 @@
   }
   const scoreKey='retro_run_high_score';
   function storedScore(){
-    try {const v=localStorage.getItem(scoreKey)??'';return /^(0|[1-9]\d*)$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):0;}catch{return 0;}
+    try {
+      const value=localStorage.getItem(scoreKey)??'';
+      if(value.length>16 || !/^(0|[1-9]\d*)$/.test(value))return 0;
+      const score=Number(value);
+      return Number.isSafeInteger(score)?score:0;
+    } catch { return 0; }
   }
   function saveScore(n){try{localStorage.setItem(scoreKey,String(n));}catch{/* Private browsing may disable storage. */}}
   class Runner {
@@ -644,13 +649,15 @@
   class Game {
     state='START'; mode='auto'; index=0; score=0; coins=0; lives=3; best=storedScore();
     keys=new Set(); audio=new Synth(); camera=0; shake=0; death=0; checkpoint=null;
+    keyboard=new Set(); fingers=new Map();
+    touchMedia=matchMedia('(pointer: coarse), (any-pointer: coarse)');
     previous=null; carry=0; age=0; stageRecord=0; lastHud='';
     frameRequest=null;
     onFrame=now=>{this.frameRequest=null;this.frame(now);};
     constructor() {
       this.canvas=$('world');this.screen=this.canvas.getContext('2d',{alpha:false});
       this.buffer=makeCanvas(360,240);this.c=this.buffer.getContext('2d',{alpha:false});
-      this.bind();this.select('auto');$('record').textContent=pad(this.best);
+      this.bind();this.showTouch(this.touchMedia.matches);$('record').textContent=pad(this.best);
       this.resize();new ResizeObserver(()=>this.resize()).observe(this.canvas);
       reduced.addEventListener('change',()=>this.queueFrame());
     }
@@ -659,6 +666,10 @@
       $('play').addEventListener('click',()=>this.start());$('action').addEventListener('click',()=>this.action());
       $('menu').addEventListener('click',()=>{this.record();this.setState('START');});
       $('sound').addEventListener('click',()=>this.audio.toggle());$('pause').addEventListener('click',()=>this.pause());
+      this.touchMedia.addEventListener('change',e=>this.showTouch(e.matches));
+      document.addEventListener('pointerdown',e=>{
+        if(e.pointerType==='touch' && !this.touchMode)this.showTouch(true);
+      },{capture:true});
       document.addEventListener('pointerdown',()=>this.audio.unlock(),{once:true});
       window.addEventListener('keydown',e=>{
         if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -670,11 +681,14 @@
           if(e.target.closest?.('button') && !(this.state==='START' && e.target.closest('.mode')))return;
           e.preventDefault();this.action();return;
         }
-        if(this.state==='PLAYING'&&gameKeys.has(e.code)){e.preventDefault();this.press(e.code);}
+        if(this.state==='PLAYING'&&gameKeys.has(e.code)){
+          e.preventDefault();
+          if(!e.repeat){this.keyboard.add(e.code);this.press(e.code);}
+        }
       });
-      window.addEventListener('keyup',e=>this.keys.delete(e.code));
-      window.addEventListener('pagehide',()=>this.record());
-      const leave=()=>{this.keys.clear();if(this.state==='PLAYING')this.pause();this.previous=null;this.carry=0;};
+      window.addEventListener('keyup',e=>{this.keyboard.delete(e.code);this.releaseKey(e.code);});
+      const leave=()=>{this.clearInput();if(this.state==='PLAYING')this.pause();this.previous=null;this.carry=0;};
+      window.addEventListener('pagehide',()=>{this.record();leave();});
       window.addEventListener('blur',leave);
       document.addEventListener('visibilitychange',()=>{
         if(document.hidden){
@@ -683,21 +697,56 @@
           this.frameRequest=null;
         } else this.queueFrame();
       });
-      document.querySelectorAll('[data-key]').forEach(b=>{
-        b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);this.press(b.dataset.key);});
-        const release=()=>this.keys.delete(b.dataset.key);
-        for(const kind of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(kind,release);
+      document.querySelectorAll('[data-key]').forEach(button=>{
+        button.addEventListener('pointerdown',e=>{
+          if(this.state!=='PLAYING'||e.button!==0)return;
+          e.preventDefault();
+          button.setPointerCapture(e.pointerId);
+          this.fingers.set(e.pointerId,button);
+          button.classList.add('held');
+          this.press(button.dataset.key);
+        });
+        const release=e=>this.releaseFinger(e.pointerId);
+        for(const kind of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(kind,release);
       });
+    }
+    showTouch(enabled){
+      this.touchMode=enabled;
+      $('arcade').classList.toggle('touch-ui',enabled);
+      this.clearInput();
+      this.select(this.mode);
+    }
+    releaseKey(code){
+      if(this.keyboard.has(code))return;
+      for(const button of this.fingers.values())if(button.dataset.key===code)return;
+      this.keys.delete(code);
+    }
+    releaseFinger(id){
+      const button=this.fingers.get(id);
+      if(!button)return;
+      this.fingers.delete(id);
+      this.releaseKey(button.dataset.key);
+      if(![...this.fingers.values()].includes(button))button.classList.remove('held');
+    }
+    clearInput(){
+      for(const button of this.fingers.values())button.classList.remove('held');
+      this.fingers.clear();this.keyboard.clear();this.keys.clear();
     }
     select(mode){
       this.mode=mode;const a=mode==='auto';$('auto').setAttribute('aria-pressed',String(a));$('classic').setAttribute('aria-pressed',String(!a));
       $('mode-info').textContent=a?'Run automatically. Time your jumps and stomps.':'Move with A/D or ←/→. Hold toward a wall and jump.';
+      if(this.touchMode)$('mode-info').textContent=a?'Run automatically. Tap Jump to hop or hold it to jump higher.':'Hold ◀ or ▶ to move. Use another finger to jump, dive, or sprint.';
+      $('touch').classList.toggle('auto-pad',a);
       $('move-hint').hidden=a;$('down-hint').textContent=a?'Dive':'Crouch / Dive';
       document.querySelectorAll('[data-key="ArrowLeft"], [data-key="ArrowRight"]').forEach(b=>b.hidden=a);
     }
     resize(){
       const {width,height}=this.canvas.getBoundingClientRect();
       if(!width || !height)return;
+      if(this.viewportWidth!==width || this.viewportHeight!==height){
+        for(const id of this.fingers.keys())this.releaseFinger(id);
+        this.viewportWidth=width;this.viewportHeight=height;
+      }
       const title=this.state==='START';
       const worldScale=Math.min(height/(title?270:222),width/(title?145:205));
       this.viewWidth=Math.max(1,Math.round(width/worldScale));
@@ -723,8 +772,9 @@
       if(this.frameRequest===null && !document.hidden)this.frameRequest=requestAnimationFrame(this.onFrame);
     }
     setState(state){
-      this.state=state;this.keys.clear();this.carry=0;
+      this.state=state;this.clearInput();this.carry=0;
       const title=state==='START',playing=state==='PLAYING',dialog=!title&&!playing;
+      $('arcade').classList.toggle('in-level',!title);
       $('start').hidden=!title;$('stage-tag').hidden=!title;$('hud').hidden=title;
       $('pause').hidden=!playing&&state!=='PAUSED';$('overlay').hidden=!dialog;$('touch').hidden=!playing;
       $('pause').setAttribute('aria-label',state==='PAUSED'?'Resume game':'Pause game');
@@ -812,13 +862,13 @@
       const h=this.hero;if(this.death||(!fatal&&(h.safe>0||h.star>0)))return;
       this.shake=.18;this.audio.play('hurt');this.level.burst(h.x+6,h.y+8,'spark',8);
       if(!fatal&&h.power!=='small'){h.power='small';h.safe=1.7;return;}
-      this.lives--;this.death=.65;this.keys.clear();
+      this.lives--;this.death=.65;this.clearInput();
       if(this.lives<=0){this.record();this.audio.play('over');this.setState('GAME_OVER');}
     }
     respawn(){
       const x=this.checkpoint??20;this.hero=new Runner(x);this.hero.safe=1.8;
       this.level.balls=[];this.level.fx=[];this.camera=this.camTarget();
-      this.time=this.level.plan.time;this.keys.clear();
+      this.time=this.level.plan.time;this.clearInput();
     }
     clear(){
       this.flagBonus=100+Math.round(clamp((FLOOR-this.hero.y-this.hero.h)/65,0,1)*9)*100;
